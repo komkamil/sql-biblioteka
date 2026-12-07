@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL w bibliotece</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rzeczowy, przyjazny nauczyciel — kurs, który się robi, a nie czyta.
+   IDEA: katalog biblioteczny — każda lekcja to karta z szuflady, a konsola to stanowisko bibliotekarza.
+   PICTURE: schemat trzech tabel z kluczami i strzałkami relacji; dalej działająca konsola SQL.
+   COLOUR and TYPE: głęboki morski teal, jasne pola, koralowy akcent; Space Grotesk + Inter + JetBrains Mono.
+   LAYOUT: pas nagłówka ze schematem, lekcje jako karty z przełącznikiem 1–14, zadania 01–10, ściągawka. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d181c);--ink:light-dark(#10232a,#e4eef0);--mute:light-dark(#4d6268,#9db3b8);--deep:light-dark(#0f4c5c,#0b3a46);--soft:light-dark(#e9f2f3,#14262c);--line:light-dark(#cfdfe2,#26414a);--acc:light-dark(#e8552f,#ff7a55);--ok:light-dark(#1f7a4d,#4cc58a);--bad:light-dark(#b3261e,#ff8a80);--card:light-dark(#ffffff,#10202560)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:21px}
+code,pre,textarea{font-family:"JetBrains Mono",ui-monospace,monospace}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.92em;overflow-wrap:anywhere}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--deep);background:transparent;color:var(--ink);cursor:pointer}
+:root:not([data-theme=dark]) button{color:var(--deep)}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button{color:var(--ink)}}
+button.pri{background:var(--deep);color:#fff!important;border-color:var(--deep)}button.acc{background:var(--acc);border-color:var(--acc);color:#fff!important}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--deep);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(38px,5.4vw,56px);margin-bottom:.3em}
+.hero p{max-width:60ch;color:#d6e8eb;margin:0 0 1em}
+.kicker{font-weight:600;color:#ffb39e;margin-bottom:10px}
+.prog{display:grid;gap:10px;max-width:420px;margin-top:20px}
+.prow{display:grid;grid-template-columns:7.5em 1fr 3.2em;gap:10px;align-items:center;font-size:14px;color:#d6e8eb}
+.bar{height:10px;border-radius:6px;background:#ffffff26;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#ff8a66;transition:width .4s}
+.prow b{text-align:right;font-variant-numeric:tabular-nums;color:#fff}
+.schema{width:100%;height:auto;display:block}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);background:var(--soft);border-bottom:1px solid var(--line);position:relative}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px;padding:8px 12px;border-radius:8px}
+nav.scroll a:hover{background:var(--bg)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+@media(max-width:820px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+html{scroll-padding-top:72px}
+</style>
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <div class="kicker">Informatyka · przygotowanie do matury</div>
+      <h1>SQL w bibliotece</h1>
+      <p>Interaktywny kurs SQL od zera. Wszystkie zapytania uruchamiasz tutaj, w przeglądarce, na bazie trzech tabel z wypożyczeniami książek. Nic nie instalujesz.</p>
+      <p>Najpierw 14 krótkich lekcji z pytaniem sprawdzającym, potem 10 zadań, które same sprawdzą Twoje zapytanie.</p>
+      <div class="prog" aria-live="polite">
+        <div class="prow"><span>Lekcje</span><div class="bar"><i id="pbL"></i></div><b id="pnL">0/14</b></div>
+        <div class="prow"><span>Zadania</span><div class="bar"><i id="pbT"></i></div><b id="pnT">0/10</b></div>
+      </div>
+    </div>
+    <svg class="schema" viewBox="0 0 640 380" role="img" aria-label="Schemat bazy: tabela Wypozyczenia łączy się kluczami obcymi z tabelami Ksiazki i Czytelnicy">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff8a66"/></marker></defs>
+      <g font-family="JetBrains Mono, monospace" font-size="13">
+        <g transform="translate(8,14)">
+          <rect x="4" y="6" width="196" height="196" rx="10" fill="#06262e"/>
+          <rect width="196" height="196" rx="10" fill="#fff"/>
+          <rect width="196" height="36" rx="10" fill="#e8552f"/><rect y="24" width="196" height="12" fill="#e8552f"/>
+          <text x="14" y="24" fill="#fff" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="16">Ksiazki</text>
+          <g fill="#10232a"><text x="14" y="60" font-weight="600">🔑 id</text><text x="14" y="84">tytul</text><text x="14" y="108">autor</text><text x="14" y="132">rok_wydania</text><text x="14" y="156">gatunek</text><text x="14" y="180">liczba_stron</text></g>
+        </g>
+        <g transform="translate(8,240)">
+          <rect x="4" y="6" width="196" height="132" rx="10" fill="#06262e"/>
+          <rect width="196" height="132" rx="10" fill="#fff"/>
+          <rect width="196" height="36" rx="10" fill="#e8552f"/><rect y="24" width="196" height="12" fill="#e8552f"/>
+          <text x="14" y="24" fill="#fff" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="16">Czytelnicy</text>
+          <g fill="#10232a"><text x="14" y="60" font-weight="600">🔑 id</text><text x="14" y="84">imie, nazwisko</text><text x="14" y="108">miasto</text><text x="14" y="126" font-size="12">rok_urodzenia</text></g>
+        </g>
+        <g transform="translate(390,96)">
+          <rect x="4" y="6" width="236" height="160" rx="10" fill="#06262e"/>
+          <rect width="236" height="160" rx="10" fill="#fff"/>
+          <rect width="236" height="36" rx="10" fill="#1d7a8c"/><rect y="24" width="236" height="12" fill="#1d7a8c"/>
+          <text x="14" y="24" fill="#fff" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="16">Wypozyczenia</text>
+          <g fill="#10232a"><text x="14" y="60" font-weight="600">🔑 id</text><text x="14" y="84" fill="#c2411f" font-weight="600">id_ksiazki →</text><text x="14" y="108" fill="#c2411f" font-weight="600">id_czytelnika →</text><text x="14" y="132">data_wypozyczenia</text><text x="14" y="152">data_zwrotu</text></g>
+        </g>
+        <path d="M388 176 C 300 176, 290 70, 214 70" fill="none" stroke="#ff8a66" stroke-width="2.5" marker-end="url(#ar)"/>
+        <path d="M388 200 C 300 200, 290 296, 214 296" fill="none" stroke="#ff8a66" stroke-width="2.5" marker-end="url(#ar)"/>
+        <text x="236" y="122" fill="#ffd2c4" font-family="Inter, sans-serif" font-size="13">klucz obcy</text>
+        <text x="236" y="262" fill="#ffd2c4" font-family="Inter, sans-serif" font-size="13">klucz obcy</text>
+      </g>
+    </svg>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sekcje kursu">
+  <a href="#baza">Baza danych</a><a href="#lekcje">Lekcje 1–14</a><a href="#zadania">Zadania 01–10</a><a href="#konsola">Wolna konsola</a><a href="#sciaga">Ściągawka</a>
+</nav>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.note{background:var(--soft);border-left:4px solid var(--acc);padding:14px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+.note b{display:block;margin-bottom:4px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.tabs button[aria-selected=true]{background:var(--deep);color:#fff!important}
+.res{overflow-x:auto;border:1px solid var(--line);border-radius:10px;max-height:380px;overflow-y:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--soft);font-size:13px;font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums}td.nul{color:var(--mute);font-style:italic}
+.cnt{font-size:13px;color:var(--mute);padding:6px 2px}
+</style>
+<section class="band" id="baza">
+  <div class="wrap two">
+    <div>
+      <h2>Czym jest baza danych i SQL?</h2>
+      <p>Baza danych to zbiór <b>tabel</b>, podobnych do arkuszy w Excelu. Każda tabela ma <b>wiersze</b> (jeden wiersz to jeden rekord, np. jedna książka) i <b>kolumny</b> (jedna kolumna to jedna cecha, np. tytuł, autor, rok wydania).</p>
+      <p><b>SQL</b> (Structured Query Language) to język, w którym zadajesz bazie pytania. Najważniejsze polecenie to <code>SELECT</code>: od niego zaczyna się każde pytanie do bazy.</p>
+      <div class="note"><b>Klucz główny i klucz obcy: po co to komu?</b>
+      Kolumna <code>id</code> w każdej tabeli to <b>klucz główny</b>: liczba, która jednoznacznie wskazuje jeden wiersz. Tabela <code>Wypozyczenia</code> nie przechowuje całych danych książki czy czytelnika, tylko ich numery: <code>id_ksiazki</code> i <code>id_czytelnika</code>. To <b>klucze obce</b>, które „wskazują” na wiersz w innej tabeli. Dzięki temu imię czytelnika zapisujemy raz, a nie przy każdym wypożyczeniu. Żeby zobaczyć tytuł razem z imieniem, łączymy tabele poleceniem <code>JOIN</code> (lekcja 13).</div>
+    </div>
+    <div>
+      <h3>Zajrzyj do tabel</h3>
+      <div class="tabs" role="tablist" id="dbTabs"></div>
+      <div class="res" id="dbView"><div class="cnt">Ładowanie silnika SQL…</div></div>
+      <p class="cnt">To dokładnie te dane, na których działają wszystkie przykłady i zadania.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px}
+.chips button{flex:none;min-width:44px;padding:0 10px;font-variant-numeric:tabular-nums}
+.chips button.done{background:var(--ok);border-color:var(--ok);color:#fff!important}
+.chips button[aria-current=true]{outline:3px solid var(--acc);outline-offset:1px}
+.lesson{border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,32px);background:var(--card)}
+.lesson .num{font:700 15px "Space Grotesk",sans-serif;color:var(--acc)}
+.ed{width:100%;min-height:130px;resize:vertical;font-size:15px;line-height:1.5;padding:12px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink);tab-size:2}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.err{color:var(--bad);font-weight:500;padding:8px 0}
+.okm{color:var(--ok);font-weight:600;padding:8px 0}
+.quiz{margin-top:18px;border-top:1px dashed var(--line);padding-top:16px}
+.opts{display:grid;gap:8px;margin:10px 0}
+.opts button{text-align:left;justify-content:flex-start;font-weight:500;padding:10px 14px;height:auto;line-height:1.35}
+.opts button.right{background:var(--ok);border-color:var(--ok);color:#fff!important}
+.opts button.wrong{border-color:var(--bad);color:var(--bad)!important}
+.nav2{display:flex;justify-content:space-between;gap:8px;margin-top:20px}
+.hint{color:var(--mute);font-size:14px}
+</style>
+<section class="band" id="lekcje" style="background:var(--soft)">
+  <div class="wrap">
+    <h2>Lekcje: krok po kroku</h2>
+    <p class="hint" style="max-width:70ch">Każda lekcja wprowadza jedną nową rzecz. Uruchom przykład, pozmieniaj go, zobacz, co się stanie, a na końcu odpowiedz na pytanie. Lekcja zalicza się po poprawnej odpowiedzi. Skrót: <b>Ctrl + Enter</b> uruchamia zapytanie.</p>
+    <div class="chips" id="lChips" role="tablist" aria-label="Lekcje"></div>
+    <article class="lesson" id="lBox"></article>
+  </div>
+</section>
+
+<style>
+.task .lvl{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:20px;background:var(--soft);margin-left:8px;vertical-align:middle}
+.lvl.l2{background:#fde3d8;color:#8a2d12}.lvl.l3{background:#f9c8b6;color:#7a210b}.lvl.l4{background:var(--acc);color:#fff}
+.sol{background:var(--soft);border-radius:10px;padding:12px 14px;margin-top:10px}
+.sol pre{margin:6px 0 0;white-space:pre-wrap;font-size:14px}
+</style>
+<section class="band" id="zadania">
+  <div class="wrap">
+    <h2>Zadania: teraz Twoja kolej</h2>
+    <p class="hint" style="max-width:70ch">Dziesięć poleceń, od prostego <code>SELECT</code> do zapytania w stylu maturalnym. Napisz zapytanie, uruchom je, a potem kliknij <b>Sprawdź</b>: kurs porówna Twój wynik z poprawnym. Wskazówka jest zawsze pod ręką, a przykładowe rozwiązanie odblokuje się po pierwszej próbie sprawdzenia.</p>
+    <div class="chips" id="tChips" role="tablist" aria-label="Zadania"></div>
+    <article class="lesson task" id="tBox"></article>
+  </div>
+</section>
+
+<section class="band" id="konsola" style="background:var(--soft)">
+  <div class="wrap">
+    <h2>Wolna konsola</h2>
+    <p class="hint">Miejsce na własne eksperymenty. Każde uruchomienie zaczyna od świeżej kopii bazy, więc niczego nie zepsujesz, nawet poleceniem <code>DELETE</code>.</p>
+    <textarea class="ed" id="freeEd" spellcheck="false" aria-label="Wolna konsola SQL">SELECT autor, COUNT(*) AS ile_ksiazek
+FROM Ksiazki
+GROUP BY autor
+ORDER BY ile_ksiazek DESC;</textarea>
+    <div class="row"><button class="pri" id="freeRun">▶ Uruchom</button></div>
+    <div id="freeOut"></div>
+  </div>
+</section>
+
+<style>
+.cheat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.cheat div{border:1px solid var(--line);border-radius:12px;padding:16px}
+.cheat h3{font-size:17px;color:var(--acc)}
+.cheat pre{margin:0;font-size:14px;white-space:pre-wrap;line-height:1.6}
+footer{color:var(--mute);font-size:14px}
+</style>
+<section class="band" id="sciaga">
+  <div class="wrap">
+    <h2>Ściągawka</h2>
+    <div class="cheat">
+      <div><h3>Kolejność klauzul</h3><pre>SELECT … FROM …
+WHERE …
+GROUP BY …
+HAVING …
+ORDER BY …</pre></div>
+      <div><h3>Warunki w WHERE</h3><pre>=  &lt;&gt;  &lt;  &gt;  &lt;=  &gt;=
+AND / OR / NOT
+BETWEEN a AND b
+IN ('a','b')
+LIKE '%wzór%'
+IS NULL / IS NOT NULL</pre></div>
+      <div><h3>Funkcje agregujące</h3><pre>COUNT(*)  SUM()  AVG()
+MIN()  MAX()</pre><p class="hint" style="margin:8px 0 0"><code>COUNT(*)</code> liczy wiersze, <code>COUNT(kolumna)</code> pomija NULL-e. <code>DISTINCT</code> usuwa duplikaty.</p></div>
+      <div><h3>Łączenie i podzapytania</h3><pre>FROM A JOIN B ON A.k = B.k
+WHERE x IN (SELECT …)
+WHERE x NOT IN (SELECT …)</pre></div>
+      <div><h3>Na maturze</h3><p style="margin:0">Czytaj uważnie: „co najmniej” to <code>&gt;=</code>, „więcej niż” to <code>&gt;</code>. Sprawdź, po jakich kolumnach łączysz tabele (klucz główny ↔ klucz obcy).</p></div>
+    </div>
+  </div>
+</section>
+<footer class="band" style="padding-top:0"><div class="wrap">Kurs na podstawie karty pracy „SQL w bibliotece”. Postęp zapisuje się tylko w tej przeglądarce. <button id="resetP" style="margin-left:8px;min-height:36px;font-size:13px">Wyzeruj mój postęp</button></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-asm.js"></script>
+<script>
+{
+const SCHEMA=`CREATE TABLE Ksiazki (id INTEGER PRIMARY KEY, tytul TEXT, autor TEXT, rok_wydania INTEGER, gatunek TEXT, liczba_stron INTEGER);
+CREATE TABLE Czytelnicy (id INTEGER PRIMARY KEY, imie TEXT, nazwisko TEXT, miasto TEXT, rok_urodzenia INTEGER);
+CREATE TABLE Wypozyczenia (id INTEGER PRIMARY KEY, id_ksiazki INTEGER, id_czytelnika INTEGER, data_wypozyczenia TEXT, data_zwrotu TEXT);
+INSERT INTO Ksiazki VALUES (1,'Lalka','Bolesław Prus',1890,'powieść',650),(2,'Pan Tadeusz','Adam Mickiewicz',1834,'epopeja',320),(3,'Solaris','Stanisław Lem',1961,'science-fiction',280),(4,'Zbrodnia i kara','Fiodor Dostojewski',1866,'powieść',560),(5,'Wiedźmin: Ostatnie życzenie','Andrzej Sapkowski',1993,'fantasy',290),(6,'Ferdydurke','Witold Gombrowicz',1937,'powieść',240),(7,'Cyberiada','Stanisław Lem',1965,'science-fiction',310),(8,'Krzyżacy','Henryk Sienkiewicz',1900,'powieść historyczna',780),(9,'Mały Książę','Antoine de Saint-Exupéry',1943,'baśń',96),(10,'Dżuma','Albert Camus',1947,'powieść',280);
+INSERT INTO Czytelnicy VALUES (1,'Anna','Kowalska','Kraków',2001),(2,'Piotr','Nowak','Warszawa',1999),(3,'Julia','Wiśniewska','Kraków',2003),(4,'Marek','Zieliński','Gdańsk',1998),(5,'Ola','Lewandowska','Warszawa',2002);
+INSERT INTO Wypozyczenia VALUES (1,1,1,'2024-09-01','2024-09-15'),(2,3,2,'2024-09-03','2024-09-10'),(3,5,3,'2024-09-05',NULL),(4,7,1,'2024-09-10','2024-09-20'),(5,2,4,'2024-09-12',NULL),(6,3,5,'2024-09-15','2024-09-25'),(7,9,3,'2024-09-18',NULL),(8,5,2,'2024-09-20','2024-09-30'),(9,8,4,'2024-09-22',NULL),(10,1,5,'2024-09-25','2024-10-02');`;
+
+const L=[
+{t:'SELECT i FROM — pierwsze zapytanie',b:'Każde zapytanie zaczyna się od <code>SELECT</code> (co chcę zobaczyć) i <code>FROM</code> (z jakiej tabeli). Gwiazdka <code>*</code> oznacza „wszystkie kolumny”.',s:['SELECT * FROM Ksiazki;'],m:'<code>SELECT * FROM tabela;</code> to najprostsze możliwe zapytanie: pokazuje całą tabelę, bez żadnych warunków.',q:['Co oznacza gwiazdka w <code>SELECT * FROM Ksiazki</code>?',['wszystkie kolumny tabeli','wszystkie tabele w bazie','mnożenie wartości'],0]},
+{t:'Wybieranie konkretnych kolumn',b:'Zamiast gwiazdki wymień kolumny po przecinku. SQL pokaże tylko je, w podanej kolejności.',s:['SELECT tytul, autor FROM Ksiazki;'],m:'Kolumny w wyniku pojawiają się w takiej kolejności, w jakiej wymienisz je po <code>SELECT</code>, niezależnie od kolejności w tabeli.',q:['Jaka będzie pierwsza kolumna wyniku zapytania <code>SELECT autor, tytul FROM Ksiazki</code>?',['autor','tytul','id, bo jest pierwsza w tabeli'],0]},
+{t:'WHERE — warunek, który filtruje wiersze',b:'<code>WHERE</code> dodaje warunek: w wyniku zostają tylko te wiersze, dla których warunek jest prawdziwy.',s:['SELECT tytul, rok_wydania FROM Ksiazki\nWHERE rok_wydania > 1950;'],m:'<code>WHERE</code> sprawdza każdy wiersz z osobna, zanim cokolwiek posortujesz czy zgrupujesz.',q:['Ile książek zwróci <code>WHERE liczba_stron > 500</code>? (Możesz to sprawdzić w edytorze!)',['2','3','4'],1]},
+{t:'AND / OR — kilka warunków naraz',b:'<code>AND</code>: oba warunki muszą być prawdziwe jednocześnie. <code>OR</code>: wystarczy jeden.',s:["SELECT tytul FROM Ksiazki\nWHERE gatunek = 'powieść' AND rok_wydania > 1900;"],m:'Mylenie <code>AND</code> z <code>OR</code> to najczęstszy błąd na maturze. Przy <code>AND</code> wynik jest zwykle krótszy. „Lalka” i „Zbrodnia i kara” to powieści, ale sprzed 1900, więc tu odpadają.',q:["Ile wierszy zwróci ten sam warunek, ale z <code>OR</code> zamiast <code>AND</code>?",['3','5','7'],2]},
+{t:'IN — wartość z listy',b:'<code>IN (...)</code> sprawdza, czy wartość jest jedną z podanych. To wygodny zamiennik kilku warunków połączonych <code>OR</code>.',s:["SELECT tytul FROM Ksiazki\nWHERE autor IN ('Stanisław Lem', 'Andrzej Sapkowski');"],m:"<code>autor IN ('A','B')</code> to to samo co <code>autor = 'A' OR autor = 'B'</code>, tylko krócej.",q:["Który zapis jest równoważny <code>gatunek IN ('baśń','fantasy')</code>?",["gatunek = 'baśń' OR gatunek = 'fantasy'","gatunek = 'baśń' AND gatunek = 'fantasy'","gatunek = 'baśń, fantasy'"],0]},
+{t:'BETWEEN — zakres wartości',b:'<code>BETWEEN a AND b</code> sprawdza, czy wartość leży w zakresie, <b>włącznie</b> z granicami.',s:['SELECT tytul, rok_wydania FROM Ksiazki\nWHERE rok_wydania BETWEEN 1900 AND 1950;'],m:'„Krzyżacy” (1900) też się zmieścili: granice zakresu są wliczane.',q:['Czy <code>BETWEEN 1900 AND 1950</code> obejmie książkę wydaną w 1950?',['tak, granice są wliczane','nie, tylko wartości pomiędzy','zależy od silnika bazy'],0]},
+{t:'LIKE — wzorzec tekstu',b:'<code>LIKE</code> szuka tekstu według wzorca. Znak <code>%</code> oznacza „tu może być cokolwiek (albo nic)”.',s:["SELECT tytul FROM Ksiazki\nWHERE tytul LIKE 'K%';"],m:"<code>'K%'</code>: zaczyna się na „K”. <code>'%ka'</code>: kończy się na „ka”. <code>'%zy%'</code>: ma gdzieś w środku „zy”. Spróbuj każdego!",q:['Który wzorzec znajdzie tytuły kończące się literą „a”?',["'%a'","'a%'","'%a%'"],0]},
+{t:'IS NULL — brak wartości',b:'Pusta wartość to <code>NULL</code>: nie 0, nie pusty tekst, po prostu brak danych. Sprawdzamy ją przez <code>IS NULL</code> lub <code>IS NOT NULL</code>.',s:['SELECT id_ksiazki, id_czytelnika FROM Wypozyczenia\nWHERE data_zwrotu IS NULL;','SELECT id_ksiazki, id_czytelnika FROM Wypozyczenia\nWHERE data_zwrotu = NULL;'],sl:['Poprawnie','Klasyczny błąd'],m:'To wypożyczenia, które wciąż trwają. Uruchom drugi przykład: <code>= NULL</code> nie zwraca nic, i to jest pułapka.',q:['Jak poprawnie znaleźć wypożyczenia bez daty zwrotu?',['data_zwrotu IS NULL','data_zwrotu = NULL',"data_zwrotu = ''"],0]},
+{t:'ORDER BY — sortowanie',b:'<code>ORDER BY</code> ustala kolejność wierszy. <code>ASC</code> rosnąco (domyślnie), <code>DESC</code> malejąco.',s:['SELECT tytul, rok_wydania FROM Ksiazki\nWHERE rok_wydania > 1950\nORDER BY rok_wydania DESC;'],m:'<code>ORDER BY</code> nie zmienia tego, KTÓRE wiersze są w wyniku, tylko ich kolejność.',q:['Która książka będzie pierwsza po <code>ORDER BY liczba_stron</code> (bez ASC/DESC)?',['Krzyżacy','Mały Książę','Lalka'],1]},
+{t:'Funkcje agregujące',b:'Funkcje agregujące liczą jedną wartość dla wielu wierszy naraz: <code>COUNT(*)</code>, <code>SUM()</code>, <code>AVG()</code>, <code>MIN()</code>, <code>MAX()</code>. Słowo <code>AS</code> nadaje kolumnie wyniku nazwę (alias).',s:['SELECT COUNT(*) AS liczba_ksiazek,\n       AVG(liczba_stron) AS srednia_stron\nFROM Ksiazki;'],m:'Zapytanie z samą funkcją agregującą (bez <code>GROUP BY</code>) zawsze zwraca jeden wiersz: podsumowanie całej tabeli albo tego, co zostało po <code>WHERE</code>.',q:['Co zwróci <code>SELECT MAX(liczba_stron) FROM Ksiazki</code>?',['jeden wiersz z liczbą 780','tytuł „Krzyżacy”','10 wierszy'],0]},
+{t:'GROUP BY — grupowanie',b:'<code>GROUP BY</code> dzieli wiersze na grupy według wartości w kolumnie, a funkcja agregująca liczy wynik dla każdej grupy osobno.',s:['SELECT gatunek, COUNT(*) AS liczba\nFROM Ksiazki\nGROUP BY gatunek;'],m:'Każda kolumna w <code>SELECT</code>, która nie jest funkcją agregującą, musi być też w <code>GROUP BY</code>. Kolejność grup może się różnić, liczy się to, że suma daje 10 książek.',q:['Ile wierszy zwraca zapytanie z przykładu?',['10','6','1'],1]},
+{t:'HAVING — filtrowanie grup',b:'<code>WHERE</code> filtruje wiersze <b>przed</b> grupowaniem. <code>HAVING</code> filtruje całe grupy <b>po</b> <code>GROUP BY</code>, na podstawie wyniku funkcji agregującej.',s:['SELECT gatunek, AVG(liczba_stron) AS srednia_stron\nFROM Ksiazki\nGROUP BY gatunek\nHAVING AVG(liczba_stron) > 400;'],m:'Kolejność: <code>WHERE</code> filtruje wiersze → <code>GROUP BY</code> grupuje → <code>HAVING</code> filtruje grupy → <code>ORDER BY</code> sortuje na końcu.',q:['Gdzie wpiszesz warunek <code>COUNT(*) > 1</code>?',['w WHERE','w HAVING','w ORDER BY'],1]},
+{t:'JOIN — łączenie tabel',b:'<code>JOIN</code> „skleja” wiersze z dwóch tabel w jeden wiersz wyniku tam, gdzie wskazane kolumny się zgadzają (warunek po <code>ON</code>). Można dołączać kolejne tabele kolejnymi <code>JOIN … ON …</code>.',s:['SELECT Czytelnicy.imie, Czytelnicy.nazwisko, Wypozyczenia.id_ksiazki\nFROM Wypozyczenia\nJOIN Czytelnicy ON Wypozyczenia.id_czytelnika = Czytelnicy.id;',"SELECT Czytelnicy.imie, Ksiazki.tytul\nFROM Wypozyczenia\nJOIN Czytelnicy ON Wypozyczenia.id_czytelnika = Czytelnicy.id\nJOIN Ksiazki ON Wypozyczenia.id_ksiazki = Ksiazki.id\nWHERE Czytelnicy.miasto = 'Warszawa';"],sl:['Dwie tabele','Trzy tabele'],m:'Warunek po <code>ON</code> mówi, która kolumna jednej tabeli odpowiada której kolumnie drugiej. Zwykle: klucz obcy = klucz główny.',q:['Co zwykle stoi po <code>ON</code>?',['klucz obcy = klucz główny','nazwa kolejnej tabeli','kierunek sortowania'],0]},
+{t:'Podzapytania — zapytanie w zapytaniu',b:'Podzapytanie to <code>SELECT</code> w nawiasie, w środku innego zapytania. SQL najpierw wykonuje wewnętrzne, a potem używa jego wyniku, najczęściej z <code>IN</code> lub <code>NOT IN</code>.',s:['SELECT imie, nazwisko FROM Czytelnicy\nWHERE id IN (\n  SELECT id_czytelnika FROM Wypozyczenia WHERE id_ksiazki = 3\n);','SELECT id_czytelnika FROM Wypozyczenia WHERE id_ksiazki = 3;'],sl:['Całe zapytanie','Samo podzapytanie'],m:'Uruchom samo podzapytanie, żeby zobaczyć listę numerów. <code>NOT IN</code> działa odwrotnie: zwraca to, czego NIE ma na liście. Przyda się w zadaniu 09.',q:['Co zwraca <code>WHERE id NOT IN (SELECT …)</code>?',['wiersze, których id nie ma na liście z podzapytania','wiersze z wartością NULL','błąd, bo NOT IN nie istnieje'],0]}
+];
+
+const T=[
+{t:'Tytuły i autorzy',l:1,p:'Wyświetl tytuły i autorów wszystkich książek w bazie.',h:'Potrzebujesz tylko dwóch kolumn, nie wszystkich (*). Zobacz lekcję 2.',a:['SELECT tytul, autor FROM Ksiazki;']},
+{t:'Nowsze książki',l:1,p:'Wyświetl tytuł i rok wydania książek wydanych po 1950 roku, od najnowszej do najstarszej.',h:'Filtrowanie to WHERE (lekcja 3), kierunek sortowania to ORDER BY … DESC (lekcja 9).',a:['SELECT tytul, rok_wydania FROM Ksiazki\nWHERE rok_wydania > 1950\nORDER BY rok_wydania DESC;'],o:[1,-1]},
+{t:'Wybrane gatunki',l:1,p:'Wyświetl tytuły książek z gatunku „science-fiction” lub „fantasy”.',h:"Zamiast dwóch warunków z OR możesz użyć IN ('a','b'). Zobacz lekcję 5.",a:["SELECT tytul FROM Ksiazki\nWHERE gatunek IN ('science-fiction','fantasy');"]},
+{t:'Liczba książek w gatunku',l:2,p:'Policz, ile książek jest w każdym gatunku. Wynik posortuj od najliczniejszego gatunku.',h:'Grupowanie to GROUP BY (lekcja 11), liczenie to COUNT(*) (lekcja 10). Nadaj licznikowi alias, żeby móc po nim sortować.',a:['SELECT gatunek, COUNT(*) AS liczba\nFROM Ksiazki\nGROUP BY gatunek\nORDER BY liczba DESC;'],o:[1,-1]},
+{t:'Popularne gatunki',l:2,p:'Wyświetl tylko te gatunki, które mają więcej niż jedną książkę w bazie.',h:'Do filtrowania wyników agregacji służy HAVING, nie WHERE. Zobacz lekcję 12.',a:['SELECT gatunek, COUNT(*) AS liczba\nFROM Ksiazki\nGROUP BY gatunek\nHAVING COUNT(*) > 1;','SELECT gatunek FROM Ksiazki\nGROUP BY gatunek\nHAVING COUNT(*) > 1;']},
+{t:'Kto wypożyczył co',l:2,p:'Wyświetl imię i nazwisko czytelnika oraz tytuł wypożyczonej książki, dla wszystkich wypożyczeń.',h:'Dane są w trzech tabelach: potrzebujesz dwóch JOIN-ów (lekcja 13), po kluczach id_czytelnika i id_ksiazki.',a:['SELECT Czytelnicy.imie, Czytelnicy.nazwisko, Ksiazki.tytul\nFROM Wypozyczenia\nJOIN Czytelnicy ON Wypozyczenia.id_czytelnika = Czytelnicy.id\nJOIN Ksiazki ON Wypozyczenia.id_ksiazki = Ksiazki.id;']},
+{t:'Aktualnie wypożyczone',l:3,p:'Wyświetl tytuły książek obecnie wypożyczonych, czyli jeszcze niezwróconych.',h:'„Niezwrócona” to data_zwrotu IS NULL (lekcja 8). Rozważ DISTINCT, jeśli książka była wypożyczana wielokrotnie.',a:['SELECT DISTINCT Ksiazki.tytul\nFROM Wypozyczenia\nJOIN Ksiazki ON Wypozyczenia.id_ksiazki = Ksiazki.id\nWHERE Wypozyczenia.data_zwrotu IS NULL;']},
+{t:'Czytelnicy z Krakowa',l:3,p:'Wyświetl imiona i nazwiska czytelników z Krakowa, którzy wypożyczyli książkę wydaną przed 1950 rokiem.',h:'Łączysz trzy tabele (lekcja 13) i dodajesz dwa warunki w WHERE połączone AND (lekcja 4).',a:["SELECT DISTINCT Czytelnicy.imie, Czytelnicy.nazwisko\nFROM Czytelnicy\nJOIN Wypozyczenia ON Czytelnicy.id = Wypozyczenia.id_czytelnika\nJOIN Ksiazki ON Wypozyczenia.id_ksiazki = Ksiazki.id\nWHERE Czytelnicy.miasto = 'Kraków' AND Ksiazki.rok_wydania < 1950;"]},
+{t:'Nigdy niewypożyczone',l:3,p:'Wyświetl tytuły książek, których nikt nigdy nie wypożyczył.',h:'Podzapytanie (lekcja 14) z NOT IN: najpierw wybierz wszystkie id_ksiazki z tabeli wypożyczeń, potem odrzuć je z listy książek.',a:['SELECT tytul FROM Ksiazki\nWHERE id NOT IN (SELECT id_ksiazki FROM Wypozyczenia);']},
+{t:'Najaktywniejsi czytelnicy',l:4,p:'Dla każdego czytelnika wyświetl imię, nazwisko i liczbę wypożyczonych przez niego książek. Pokaż tylko tych, którzy wypożyczyli co najmniej 2 książki, od najaktywniejszych.',h:'JOIN, potem GROUP BY po czytelniku, HAVING COUNT(*) >= 2 („co najmniej” to >=!) i ORDER BY na końcu.',a:['SELECT Czytelnicy.imie, Czytelnicy.nazwisko, COUNT(*) AS liczba_wypozyczen\nFROM Czytelnicy\nJOIN Wypozyczenia ON Czytelnicy.id = Wypozyczenia.id_czytelnika\nGROUP BY Czytelnicy.id\nHAVING COUNT(*) >= 2\nORDER BY liczba_wypozyczen DESC;'],o:[2,-1]}
+];
+const LV={1:'podstawowy',2:'średni',3:'trudny',4:'poziom maturalny'};
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let P={l:[],t:[],tried:[],code:{}};
+try{const s=JSON.parse(localStorage.getItem('sqlKursBib')||'null');if(s)P=Object.assign(P,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('sqlKursBib',JSON.stringify(P))}catch(e){}};
+const $=id=>document.getElementById(id);
+let SQL=null;
+const fresh=()=>{const d=new SQL.Database();d.run(SCHEMA);return d};
+function run(q){const d=fresh();let last=null;try{for(const st of d.iterateStatements(q)){const c=st.getColumnNames(),v=[];while(st.step())v.push(st.get());if(c.length)last={columns:c,values:v}}return {r:last}}catch(e){return {e:plErr(e.message)}}finally{d.close()}}
+function plErr(m){let x=m;
+ x=x.replace(/^no such column: (.*)$/,'Nie ma takiej kolumny: $1. Sprawdź pisownię (bez polskich znaków!) i czy kolumna jest w tej tabeli.')
+  .replace(/^no such table: (.*)$/,'Nie ma takiej tabeli: $1. Tabele to Ksiazki, Czytelnicy i Wypozyczenia.')
+  .replace(/^near "(.*)": syntax error$/,'Błąd składni w pobliżu „$1”. Sprawdź przecinki, cudzysłowy i kolejność klauzul.')
+  .replace(/^incomplete input$/,'Zapytanie jest niedokończone. Może brakuje nawiasu albo apostrofu?')
+  .replace(/^ambiguous column name: (.*)$/,'Niejednoznaczna kolumna: $1. Dopisz nazwę tabeli, np. Ksiazki.$1.')
+  .replace(/^misuse of aggregate.*$/,'Funkcji agregującej nie można użyć w WHERE. Użyj HAVING.');
+ return x===m?'Błąd: '+m:x}
+function tableHTML(r){
+ if(!r)return '<div class="cnt">Zapytanie wykonane, ale nie zwróciło tabeli wyników.</div>';
+ const num=r.values.length?r.columns.map((_,i)=>r.values.every(v=>v[i]===null||typeof v[i]==='number')):[];
+ const fmt=v=>v===null?'NULL':(typeof v==='number'&&!Number.isInteger(v)?String(Math.round(v*100)/100):v);
+ return `<div class="res"><table><thead><tr>${r.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${r.values.map(row=>`<tr>${row.map((v,i)=>`<td class="${v===null?'nul':''} ${num[i]?'n':''}">${esc(fmt(v))}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="cnt">${r.values.length} ${pl(r.values.length,'wiersz','wiersze','wierszy')}</div>`}
+const pl=(n,a,b,c)=>n===1?a:(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?b:c);
+function out(el,q){const x=run(q);el.innerHTML=x.e?`<div class="err">${esc(x.e)}</div>`:tableHTML(x.r);return x}
+function bindEd(ed,fn){ed.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();fn()}
+ if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const s=ed.selectionStart;ed.setRangeText('  ',s,ed.selectionEnd,'end')}})}
+
+function progress(){const a=P.l.length,b=P.t.length;$('pbL').style.width=a/14*100+'%';$('pbT').style.width=b/10*100+'%';$('pnL').textContent=a+'/14';$('pnT').textContent=b+'/10'}
+
+/* --- podgląd tabel --- */
+const DBT=['Ksiazki','Czytelnicy','Wypozyczenia'];
+function showDb(i){[...$('dbTabs').children].forEach((b,j)=>b.setAttribute('aria-selected',i===j));const x=run('SELECT * FROM '+DBT[i]);$('dbView').innerHTML=tableHTML(x.r)}
+
+/* --- lekcje --- */
+let cl=0;
+function chips(box,n,cur,done,lab,fn){box.innerHTML=Array.from({length:n},(_,i)=>`<button role="tab" data-i="${i}" class="${done.includes(i)?'done':''}" aria-current="${i===cur}" aria-label="${lab} ${i+1}">${lab==='Zadanie'?String(i+1).padStart(2,'0'):i+1}</button>`).join('');box.onclick=e=>{const b=e.target.closest('button');if(b)fn(+b.dataset.i)};box.children[cur].scrollIntoView({block:'nearest',inline:'nearest'})}
+function lesson(i){cl=i;const x=L[i];chips($('lChips'),14,i,P.l,'Lekcja',lesson);
+ const ex=x.s.length>1?`<div class="tabs">${x.s.map((_,k)=>`<button data-k="${k}" aria-selected="${k===0}">${esc(x.sl[k])}</button>`).join('')}</div>`:'';
+ $('lBox').innerHTML=`<div class="num">Lekcja ${i+1} z 14</div><h3>${esc(x.t)}</h3><p>${x.b}</p>${ex}
+ <textarea class="ed" id="lEd" spellcheck="false" aria-label="Edytor SQL lekcji">${esc(x.s[0])}</textarea>
+ <div class="row"><button class="pri" id="lRun">▶ Uruchom</button><button id="lRes">Przywróć przykład</button></div><div id="lOut"></div>
+ <div class="note"><b>Zapamiętaj</b>${x.m}</div>
+ <div class="quiz"><b>Sprawdź się:</b> ${x.q[0]}<div class="opts" id="lOpts">${x.q[1].map((o,k)=>`<button data-k="${k}">${esc(o)}</button>`).join('')}</div><div id="lFb" aria-live="polite"></div></div>
+ <div class="nav2"><button id="lPrev" ${i?'':'disabled'}>← Poprzednia</button><button class="pri" id="lNext">${i<13?'Następna lekcja →':'Przejdź do zadań →'}</button></div>`;
+ let curEx=0;const ed=$('lEd'),go=()=>out($('lOut'),ed.value);
+ if(x.s.length>1)$('lBox').querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;curEx=+b.dataset.k;ed.value=x.s[curEx];[...b.parentNode.children].forEach(c=>c.setAttribute('aria-selected',c===b));go()};
+ $('lRun').onclick=go;$('lRes').onclick=()=>{ed.value=x.s[curEx];go()};bindEd(ed,go);go();
+ $('lOpts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.k;
+  if(k===x.q[2]){b.classList.add('right');$('lFb').innerHTML='<div class="okm">Dobrze! Lekcja zaliczona.</div>';if(!P.l.includes(i)){P.l.push(i);save();progress();chips($('lChips'),14,i,P.l,'Lekcja',lesson)}}
+  else{b.classList.add('wrong');$('lFb').innerHTML='<div class="err">Jeszcze nie. Wróć do przykładu albo sprawdź to w edytorze, a potem spróbuj ponownie.</div>'}};
+ $('lPrev').onclick=()=>{lesson(i-1);$('lekcje').scrollIntoView()};
+ $('lNext').onclick=()=>{if(i<13){lesson(i+1);$('lekcje').scrollIntoView()}else $('zadania').scrollIntoView()}}
+
+/* --- zadania --- */
+const norm=v=>v===null?'NULL':typeof v==='number'?String(Math.round(v*1000)/1000):String(v);
+const rkey=r=>r.map(norm).sort().join('\u0001');
+function compare(exp,got,o){
+ if(!got)return 'Zapytanie nie zwróciło tabeli wyników. Czy to na pewno SELECT?';
+ if(got.columns.length!==exp.columns.length)return `Twój wynik ma ${got.columns.length} ${pl(got.columns.length,'kolumnę','kolumny','kolumn')}, a oczekiwany ${exp.columns.length}. Sprawdź, co wypisujesz po SELECT.`;
+ if(got.values.length!==exp.values.length)return `Twój wynik ma ${got.values.length} ${pl(got.values.length,'wiersz','wiersze','wierszy')}, a powinien mieć ${exp.values.length}. Sprawdź warunki${exp.values.length<got.values.length?' (może brakuje filtra albo DISTINCT?)':''}.`;
+ const m=new Map();exp.values.forEach(r=>{const k=rkey(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)});
+ const seq=[];for(const r of got.values){const a=m.get(rkey(r));if(!a||!a.length)return 'Liczba wierszy się zgadza, ale wartości są inne. Porównaj warunki z treścią polecenia.';seq.push(a.shift())}
+ if(o){for(let i=1;i<seq.length;i++){const d=(seq[i][o[0]]-seq[i-1][o[0]])*o[1];if(d<0)return 'Wiersze są dobre, ale kolejność nie. Sprawdź ORDER BY i kierunek sortowania.'}}
+ return ''}
+let ct=0;
+function task(i){ct=i;const x=T[i];chips($('tChips'),10,i,P.t,'Zadanie',task);
+ const code=P.code[i]??'';const tried=P.tried.includes(i);
+ $('tBox').innerHTML=`<div class="num">Zadanie ${String(i+1).padStart(2,'0')} <span class="lvl l${x.l}">${LV[x.l]}</span></div><h3>${esc(x.t)}</h3><p>${esc(x.p)}</p>
+ <textarea class="ed" id="tEd" spellcheck="false" placeholder="Tu wpisz swoje zapytanie…" aria-label="Edytor SQL zadania">${esc(code)}</textarea>
+ <div class="row"><button class="pri" id="tRun">▶ Uruchom</button><button class="acc" id="tChk">✓ Sprawdź</button><button id="tHint">💡 Wskazówka</button><button id="tSol" ${tried?'':'disabled'} title="Odblokuje się po pierwszym sprawdzeniu">Pokaż rozwiązanie</button></div>
+ <div id="tFb" aria-live="polite">${P.t.includes(i)?'<div class="okm">To zadanie masz już zaliczone.</div>':''}</div><div id="tHintBox"></div><div id="tOut"></div><div id="tSolBox"></div>
+ <div class="nav2"><button id="tPrev" ${i?'':'disabled'}>← Poprzednie</button><button class="pri" id="tNext" ${i<9?'':'disabled'}>Następne zadanie →</button></div>`;
+ const ed=$('tEd'),go=()=>out($('tOut'),ed.value);
+ ed.oninput=()=>{P.code[i]=ed.value;save()};
+ $('tRun').onclick=go;bindEd(ed,go);
+ $('tHint').onclick=()=>{$('tHintBox').innerHTML=`<div class="note"><b>Wskazówka</b>${esc(x.h)}</div>`};
+ $('tChk').onclick=()=>{if(!ed.value.trim()){$('tFb').innerHTML='<div class="err">Najpierw napisz zapytanie.</div>';return}
+  const g=out($('tOut'),ed.value);if(!P.tried.includes(i)){P.tried.push(i);save()}$('tSol').disabled=false;
+  if(g.e){$('tFb').innerHTML='<div class="err">Zapytanie ma błąd. Popraw go i sprawdź jeszcze raz.</div>';return}
+  let msg='x';for(const a of x.a){msg=compare(run(a).r,g.r,x.o);if(!msg)break}
+  if(!msg){$('tFb').innerHTML='<div class="okm">Brawo! Wynik jest poprawny. Zadanie zaliczone.</div>';if(!P.t.includes(i)){P.t.push(i);save();progress();chips($('tChips'),10,i,P.t,'Zadanie',task)}}
+  else $('tFb').innerHTML=`<div class="err">${esc(msg)}</div>`};
+ $('tSol').onclick=()=>{$('tSolBox').innerHTML=`<div class="sol"><b>Jedno z możliwych rozwiązań</b> (Twoje może wyglądać inaczej i też być dobre):<pre>${esc(x.a[0])}</pre></div>`};
+ $('tPrev').onclick=()=>{task(i-1);$('zadania').scrollIntoView()};$('tNext').onclick=()=>{task(i+1);$('zadania').scrollIntoView()}}
+
+$('resetP').onclick=()=>{P={l:[],t:[],tried:[],code:{}};save();progress();lesson(0);task(0)};
+progress();
+if(typeof initSqlJs!=='function'){$('dbView').innerHTML='<div class="err">Nie udało się wczytać silnika SQL. Sprawdź połączenie z internetem i odśwież stronę.</div>'}
+else initSqlJs().then(S=>{SQL=S;
+ $('dbTabs').innerHTML=DBT.map((t,i)=>`<button role="tab" data-i="${i}">${t}</button>`).join('');
+ $('dbTabs').onclick=e=>{const b=e.target.closest('button');if(b)showDb(+b.dataset.i)};showDb(0);
+ lesson(0);task(0);
+ const fe=$('freeEd'),fg=()=>out($('freeOut'),fe.value);$('freeRun').onclick=fg;bindEd(fe,fg);
+}).catch(e=>{$('dbView').innerHTML='<div class="err">Nie udało się uruchomić silnika SQL: '+esc(e.message)+'</div>'});
+}
+</script>
+</body>
+</html>
